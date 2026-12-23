@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import re
@@ -45,10 +46,21 @@ HEADERS = {
 
 def obtener_token():
     resp = requests.get(URL_OPEN, headers=HEADERS, timeout=20)
+    # 1. Buscar en texto plano por si aparece directo
     match = re.search(r'"accessToken":"([^"]+)"', resp.text)
     if match:
         return match.group(1)
-    raise RuntimeError("No se encontró accessToken en la respuesta de Spotify.")
+    # 2. Decodificar el script #session en Base64 que usa Spotify Web
+    b64_match = re.search(r'<script id="session" type="application/json">([^<]+)</script>', resp.text)
+    if b64_match:
+        raw = b64_match.group(1).strip()
+        try:
+            data = json.loads(raw)
+        except Exception:
+            data = json.loads(base64.b64decode(raw).decode("utf-8"))
+        if "accessToken" in data:
+            return data["accessToken"]
+    raise RuntimeError(f"No se encontró token (status {resp.status_code}).")
 
 def obtener_album(album_id, token):
     params = {
