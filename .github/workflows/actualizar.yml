@@ -23,6 +23,8 @@ jobs:
         run: pip install requests
 
       - name: Ejecutar el bot
+        env:
+          SPOTIFY_SP_DC: ${{ secrets.SPOTIFY_SP_DC }}
         run: python bot.py
 
       - name: Guardar cambios en streams.json
