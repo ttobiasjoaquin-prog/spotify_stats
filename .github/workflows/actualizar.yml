@@ -1,0 +1,34 @@
+name: Actualizar Streams de Spotify
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar librerías
+        run: pip install spotify-scraper
+
+      - name: Ejecutar el bot
+        run: python bot.py
+
+      - name: Guardar cambios en streams.json
+        run: |
+          git config --local user.email "bot@github.com"
+          git config --local user.name "Spotify Stats Bot"
+          git add streams.json
+          git commit -m "Actualización diaria de streams" || exit 0
+          git push
