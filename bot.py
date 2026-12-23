@@ -1,8 +1,7 @@
 import json
-import os
 import time
 from datetime import datetime, timezone
-from spotapi import PublicAlbum, Config, Logger
+from spotapi import SyncCatalogue
 
 IDS_ALBUMES = [
     # --- OLIVIA RODRIGO ---
@@ -32,10 +31,6 @@ IDS_ALBUMES = [
     "4Eaos5gWjHqi2OlQv13OJ0",  # cigarette smoke (live from The Unraveled Tour)
 ]
 
-cfg = Config(logger=Logger())
-album_client = PublicAlbum(cfg=cfg)
-album_client.base.client.cookies["sp_dc"] = os.environ["SPOTIFY_SP_DC"]
-
 fecha_hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 try:
@@ -46,27 +41,26 @@ except FileNotFoundError:
 
 resultado_hoy = {}
 
-for album_id in IDS_ALBUMES:
-    try:
-        data = album_client.get_album_info(album_id)
-        album_data = data["data"]["albumUnion"]
-        nombre_album = album_data["name"]
-        canciones = {}
+with SyncCatalogue() as spotify:
+    for album_id in IDS_ALBUMES:
+        try:
+            album = spotify.get_album(album_id)
+            nombre_album = album.name
+            canciones = {}
 
-        for item in album_data["tracks"]["items"]:
-            track = item["track"]
-            titulo = track["name"]
-            streams = int(track.get("playcount", 0))
-            canciones[titulo] = streams
+            for track in album.tracks:
+                titulo = track.name
+                streams = int(getattr(track, "playcount", 0) or 0)
+                canciones[titulo] = streams
 
-        resultado_hoy[nombre_album] = {
-            "url": "https://open." + "https://spotify.com" + album_id,
-            "tracks": canciones
-        }
-        print(f"Extraído: {nombre_album} ({len(canciones)} canciones)")
-        time.sleep(1.2)
-    except Exception as e:
-        print(f"Error con {album_id}: {e}")
+            resultado_hoy[nombre_album] = {
+                "url": "https://open." + "https://spotify.com" + album_id,
+                "tracks": canciones
+            }
+            print(f"Extraído: {nombre_album} ({len(canciones)} canciones)")
+            time.sleep(1.2)
+        except Exception as e:
+            print(f"Error con {album_id}: {e}")
 
 historial[fecha_hoy] = resultado_hoy
 
