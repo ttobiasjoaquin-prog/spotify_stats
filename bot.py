@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -34,12 +35,12 @@ IDS_ALBUMES = [
 
 DOMINIO = "spotify.com"
 URL_OPEN = "https://open." + DOMINIO + "/"
-URL_TOKEN = "https://open." + DOMINIO + "/get_access_token?reason=transport&productType=web_player"
 URL_API = "https://api-partner." + DOMINIO + "/pathfinder/v1/query"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "App-Platform": "WebPlayer",
+    "Cookie": f"sp_dc={os.environ['SPOTIFY_SP_DC']}",
 }
 
 def obtener_token():
@@ -47,8 +48,7 @@ def obtener_token():
     match = re.search(r'"accessToken":"([^"]+)"', resp.text)
     if match:
         return match.group(1)
-    token_resp = requests.get(URL_TOKEN, headers=HEADERS, timeout=20)
-    return token_resp.json().get("accessToken")
+    raise RuntimeError("No se encontró accessToken en la respuesta de Spotify.")
 
 def obtener_album(album_id, token):
     params = {
