@@ -20,7 +20,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar librerías
-        run: pip install requests pyotp
+        run: pip install requests spotapi
 
       - name: Ejecutar el bot
         env:
