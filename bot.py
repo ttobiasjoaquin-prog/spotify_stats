@@ -1,9 +1,8 @@
-import base64
 import json
 import os
-import re
 import time
 from datetime import datetime, timezone
+import pyotp
 import requests
 
 IDS_ALBUMES = [
@@ -36,6 +35,7 @@ IDS_ALBUMES = [
 
 DOMINIO = "spotify.com"
 URL_OPEN = "https://open." + DOMINIO + "/"
+URL_TOKEN = "https://open." + DOMINIO + "/api/token"
 URL_API = "https://api-partner." + DOMINIO + "/pathfinder/v1/query"
 
 HEADERS = {
@@ -45,22 +45,29 @@ HEADERS = {
 }
 
 def obtener_token():
-    resp = requests.get(URL_OPEN, headers=HEADERS, timeout=20)
-    # 1. Buscar en texto plano por si aparece directo
-    match = re.search(r'"accessToken":"([^"]+)"', resp.text)
-    if match:
-        return match.group(1)
-    # 2. Decodificar el script #session en Base64 que usa Spotify Web
-    b64_match = re.search(r'<script id="session" type="application/json">([^<]+)</script>', resp.text)
-    if b64_match:
-        raw = b64_match.group(1).strip()
-        try:
-            data = json.loads(raw)
-        except Exception:
-            data = json.loads(base64.b64decode(raw).decode("utf-8"))
-        if "accessToken" in data:
-            return data["accessToken"]
-    raise RuntimeError(f"No se encontró token (status {resp.status_code}).")
+    # Secreto TOTP v61 actual de Spotify Web Player
+    secreto_bytes = bytes([v ^ ((i % 33) + 9) for i, v in enumerate([
+        44, 55, 47, 42, 70, 40, 34, 114, 76, 74, 50, 111, 120, 97, 75, 76, 94, 102, 43, 69, 49, 120, 118, 80, 64, 78
+    ])])
+    import base64
+    secreto_b32 = base64.b32encode(secreto_bytes).decode("utf-8")
+    totp = pyotp.TOTP(secreto_b32, digits=6, interval=30)
+
+    server_time = requests.get("https://open." + DOMINIO + "/api/server-time", headers=HEADERS, timeout=15).json()["serverTime"]
+    codigo = totp.at(server_time)
+
+    params = {
+        "reason": "transport",
+        "productType": "web-player",
+        "totp": codigo,
+        "totpServer": codigo,
+        "totpVer": "61",
+    }
+    r = requests.get(URL_TOKEN, headers=HEADERS, params=params, timeout=20)
+    data = r.json()
+    if "accessToken" in data:
+        return data["accessToken"]
+    raise RuntimeError(f"Respuesta token: {data}")
 
 def obtener_album(album_id, token):
     params = {
