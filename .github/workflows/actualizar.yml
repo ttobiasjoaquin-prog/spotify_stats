@@ -20,7 +20,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar librerías
-        run: pip install spotify-scraper
+        run: pip install requests
 
       - name: Ejecutar el bot
         run: python bot.py
